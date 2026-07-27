@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- Mencegah bounce/overscroll effect di HP -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Sistem Keuangan Santri</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: #f8fafc; 
+            overscroll-behavior-y: none; /* Mobile UI fix */
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .glass { 
+            background: rgba(255, 255, 255, 0.95); 
+            backdrop-filter: blur(10px); 
+            border: 1px solid rgba(226, 232, 240, 0.8); 
+            border-radius: 24px; 
+        }
+        
+        .btn-primary { 
+            background: linear-gradient(135deg, #059669 0%, #047857 100%); 
+        }
+
+        /* Styling Form */
+        label {
+            display: block;
+            font-size: 14px; 
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        input[type="password"], 
+        input[type="text"], 
+        input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 14px; 
+            border: 1px solid #ccc;
+            border-radius: 12px; /* Dibuat lebih modern */
+            box-sizing: border-box; 
+            transition: all 0.3s ease;
+        }
+        
+        input:focus {
+            border-color: #059669;
+            box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+            outline: none;
+        }
+
+        /* Sembunyikan scrollbar untuk area riwayat */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div id="loading" class="fixed inset-0 bg-white/95 backdrop-blur-md z-[100] hidden flex flex-col items-center justify-center">
+        <div class="w-12 h-12 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+        <p class="mt-4 text-emerald-800 font-bold text-xs tracking-widest uppercase">Memuat Data...</p>
+    </div>
+
+    <div id="login-section" class="min-h-screen flex flex-col items-center justify-center p-6 transition-opacity duration-300">
+        <div class="glass w-full max-w-sm p-8 shadow-2xl border-t-4 border-emerald-600">
+            <div class="text-center mb-8">
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight uppercase">
+                    Tabungan Santri<br><span class="text-emerald-600">Abu Muhammad</span>
+                </h1>
+            </div>
+            <div class="space-y-4">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Nomor ID / Tap Kartu</label>
+                <!-- Tambah inputmode untuk mobile keyboard experience yang optimal -->
+                <input type="text" id="login-input" oninput="autoLogin(this.value)" inputmode="text" placeholder="Ketik NIS/Tap Kartu..." 
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 text-center text-xl font-bold tracking-widest focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                
+                <button onclick="handleLogin()" class="w-full btn-primary text-white font-bold py-4 rounded-xl active:scale-95 transition-transform shadow-lg">
+                    MASUK DASHBOARD
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="santri-section" class="max-w-md mx-auto hidden pb-20 fade-in">
+        <div class="sticky top-0 z-40 bg-slate-50/90 backdrop-blur-md px-4 py-4 flex justify-between items-center border-b border-slate-100">
+            <div>
+                <h2 class="text-lg font-black text-slate-800" id="welcome-name">-</h2>
+                <p class="text-[10px] font-bold text-emerald-600 tracking-widest uppercase">Status: Aktif</p>
+            </div>
+            <button onclick="location.reload()" class="p-2 bg-white rounded-xl shadow-sm border border-slate-200 text-rose-500 text-xs font-bold active:scale-95 transition-transform">LOGOUT</button>
+        </div>
+
+        <div class="px-4 mt-6 space-y-4">
+            <div class="bg-gradient-to-br from-emerald-600 to-emerald-800 rounded-[32px] p-8 text-white shadow-xl relative overflow-hidden">
+                <!-- Aksen visual untuk box saldo -->
+                <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-10 -mt-10"></div>
+                <p class="text-emerald-100 text-[10px] font-bold uppercase tracking-widest opacity-80 relative z-10">Saldo Tersedia</p>
+                <h3 id="santri-balance" class="text-4xl font-extrabold tracking-tight my-2 relative z-10">Rp 0</h3>
+            </div>
+
+            <button onclick="openTopupModal()" class="w-full bg-white border-2 border-emerald-500 text-emerald-600 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 shadow-sm active:scale-95 transition-all">
+                <span class="text-xl">+</span> TAMBAH SALDO UANG SAKU
+            </button>
+
+            <div class="glass p-6 shadow-sm mt-4">
+                <h4 class="text-xs font-black text-slate-800 uppercase tracking-widest mb-4 border-b pb-2">Riwayat Mutasi</h4>
+                <div id="santri-history" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-section" class="max-w-md mx-auto hidden pb-20 p-4">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-xl font-black text-slate-800 uppercase tracking-tight">Portal Admin</h2>
+            <button onclick="location.reload()" class="text-[10px] font-bold bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg border border-rose-100 active:scale-95 transition-transform">LOGOUT</button>
+        </div>
+        
+        <div class="glass p-5 mb-6 shadow-md border border-emerald-100">
+            <div class="bg-gradient-to-br from-slate-700 to-slate-900 rounded-[24px] p-6 text-white shadow-xl mb-6 relative overflow-hidden">
+                <div class="absolute bottom-0 right-0 w-24 h-24 bg-white opacity-5 rounded-full -mr-5 -mb-5"></div>
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest opacity-80">Total Saldo Seluruh Santri</p>
+                <h3 id="admin-total-all-balance" class="text-3xl font-extrabold tracking-tight my-1 relative z-10">Rp 0</h3>
+                <p class="text-[9px] text-emerald-400 font-bold uppercase" id="admin-total-count">0 Santri Terdaftar</p>
+            </div>
+            
+            <h4 class="text-[10px] font-black text-slate-800 uppercase tracking-widest mb-4">Input Transaksi Baru</h4>
+            <div class="space-y-3">
+                <div class="relative">
+                    <input list="list-santri" id="input-nis" placeholder="Ketik Nama / ID Kartu / NIS..." class="w-full text-xs border border-slate-200 rounded-xl px-4 py-3 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <datalist id="list-santri"></datalist>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setTipe('MASUK')" id="btn-masuk" class="py-3 text-[10px] font-bold rounded-xl border-2 border-emerald-600 text-emerald-600 bg-emerald-50 transition-colors">TABUNGAN (+)</button>
+                    <button onclick="setTipe('KELUAR')" id="btn-keluar" class="py-3 text-[10px] font-bold rounded-xl border-2 border-slate-200 text-slate-400 transition-colors">JAJAN (-)</button>
+                </div>
+
+                <input type="number" id="input-jumlah" inputmode="numeric" placeholder="Nominal (Contoh: 5000)" class="w-full text-xs border border-slate-200 rounded-xl px-4 py-3 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <input type="text" id="input-ket" placeholder="Keterangan (Contoh: Uang Jajan)" class="w-full text-xs border border-slate-200 rounded-xl px-4 py-3 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                
+                <button onclick="submitTransaksi()" id="btn-submit" class="w-full btn-primary text-white font-bold py-3 rounded-xl text-xs shadow-lg active:scale-95 transition-all mt-2">SIMPAN TRANSAKSI</button>
+            </div>
+        </div>
+
+        <div class="glass p-5 shadow-sm">
+            <h4 class="text-[10px] font-black text-slate-800 uppercase tracking-widest mb-4">Daftar Saldo Santri</h4>
+            <input type="text" id="search-santri" onkeyup="filterSantri()" placeholder="Cari nama santri..." class="w-full text-xs border border-slate-200 rounded-xl px-4 py-3 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            
+            <div id="admin-list" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Admin -->
+    <div id="modal-detail" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="glass w-full max-w-md bg-white p-6 overflow-hidden flex flex-col max-h-[85vh] rounded-2xl">
+            <div class="flex justify-between items-center mb-4 border-b pb-3 border-slate-100">
+                <h3 class="text-sm font-black text-slate-800 uppercase tracking-tight">Riwayat: <span id="detail-nama-santri" class="text-emerald-600"></span></h3>
+                <button onclick="closeDetail()" class="text-slate-400 hover:text-rose-500 font-bold text-2xl transition-colors">&times;</button>
+            </div>
+            <div id="detail-list-transaksi" class="space-y-3 overflow-y-auto pr-2 mb-4"></div>
+            <button onclick="closeDetail()" class="mt-2 w-full py-3 bg-slate-100 text-slate-600 font-bold rounded-xl text-[10px] uppercase active:scale-95 transition-transform">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Modal Topup -->
+    <div id="modal-topup" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[9999] hidden flex-col items-center justify-center p-4">
+        <div class="bg-white w-full max-w-[350px] p-6 rounded-[24px] shadow-2xl relative">
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="font-extrabold uppercase text-slate-800">Tambah Saldo</h3>
+                <button onclick="closeTopupModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
+            </div>
+            
+            <div id="step-1">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Nominal Topup (Rp)</label>
+                <input type="number" id="topup-amount" inputmode="numeric" placeholder="Contoh: 50000" class="w-full bg-slate-50 border border-slate-200 p-4 rounded-xl text-lg font-bold mb-5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button onclick="confirmTopup()" class="w-full btn-primary text-white font-bold p-4 rounded-xl active:scale-95 transition-transform">KONFIRMASI</button>
+            </div>
+
+            <div id="step-2" class="hidden text-center">
+                <div class="bg-emerald-50 text-emerald-800 p-4 rounded-xl mb-5 border border-emerald-100">
+                    <p class="text-xs font-bold mb-1">Transfer tepat senilai:</p>
+                    <p id="display-amount" class="text-2xl font-extrabold text-emerald-700"></p>
+                </div>
+                
+                <div class="text-left bg-slate-50 p-4 rounded-xl border-2 border-dashed border-slate-200 mb-5">
+                    <p class="text-[10px] text-slate-500 font-bold mb-1">BSI (Bank Syariah Indonesia)</p>
+                    <div class="flex justify-between items-center">
+                        <p id="rek-bsi" class="text-lg font-black text-[#00a3ad]">7777465467</p>
+                        <button onclick="copyRekening()" id="btn-copy" class="bg-slate-200 text-slate-600 text-[10px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-transform">SALIN</button>
+                    </div>
+                    <p class="text-[10px] text-slate-800 font-bold mt-2">YAYASAN AHMAD MUHAMMAD ASWAJA</p>
+                </div>
+                
+                <a id="wa-link-topup" href="#" target="_blank" class="block w-full bg-[#25D366] text-white text-center font-bold p-4 rounded-xl active:scale-95 transition-transform shadow-md">
+                    KIRIM BUKTI (WA)
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==============================================================================
+        // WAJIB DIUBAH: Masukkan URL Aplikasi Web dari Google Apps Script Anda di bawah ini!
+        // ==============================================================================
+        const API_URL = "https://script.google.com/macros/s/AKfycbz0Mn6BcGVzf5THGscE52sg9vbzqTpzxTu6bX2FAWP50SSWTrqZg-fkwbn3cpz4v1Ptog/exec"; 
+
+        let dbSantri = [];
+        let dbTransaksi = [];
+        let selectedTipe = 'MASUK';
+        let initialDataLoaded = false;
+
+        // Utilitas
+        function showLoading(show, message = "Memuat Data...") {
+            const loader = document.getElementById('loading');
+            loader.querySelector('p').innerText = message;
+            loader.classList[show ? 'remove' : 'add']('hidden');
+        }
+
+        function formatIDR(n) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+        }
+
+        // Fungsi fetch pengganti google.script.run
+        async function fetchAPI(action, payload = {}) {
+            if (API_URL === "MASUKKAN_URL_WEB_APP_ANDA_DISINI") {
+                alert("SISTEM ERROR: URL Web App Google Apps Script belum diatur pada kode index.html.");
+                return null;
+            }
+
+            try {
+                // Hapus deklarasi headers eksplisit (seperti Content-Type) agar request menjadi "Simple Request"
+                // Ini mencegah browser melakukan preflight (OPTIONS) request yang menyebabkan error CORS.
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    redirect: 'follow', 
+                    body: JSON.stringify({ action: action, data: payload })
+                });
+                
+                const textResult = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(textResult);
+                } catch (parseError) {
+                    throw new Error("Server tidak merespon dengan data JSON. Kemungkinan Apps Script meminta Login Google. Harap cek ulang pengaturan Deploy Anda.");
+                }
+
+                if (result && result.error) {
+                    throw new Error(result.error);
+                }
+                return result;
+            } catch (error) {
+                console.error("API Error:", error);
+                showLoading(false);
+                throw error;
+            }
+        }
+
+        // Load data di latar belakang saat aplikasi pertama dibuka
+        window.onload = async () => {
+            try {
+                // Sembunyikan loading di awal supaya UX masuk halus
+                const data = await fetchAPI("getInitialData");
+                if (data) {
+                    dbSantri = data.santri;
+                    dbTransaksi = data.transaksi;
+                    initialDataLoaded = true;
+                }
+            } catch (e) {
+                console.error("Gagal inisialisasi data di awal:", e.message);
+                // Hanya memunculkan alert jika ini bukan disebabkan auto-retry
+                if(e.message.includes("Login")) {
+                    alert("CORS/Akses Ditolak: Pastikan Apps Script Anda dideploy dengan akses 'Siapa Saja' (Anyone).");
+                }
+            }
+        };
+
+        async function handleLogin() {
+            const val = document.getElementById('login-input').value.trim();
+            if (!val) return;
+
+            showLoading(true, "Mencocokkan Data...");
+
+            try {
+                // Pastikan data terbaru sudah dimuat sebelum verifikasi
+                const data = await fetchAPI("getInitialData");
+                dbSantri = data.santri;
+                dbTransaksi = data.transaksi;
+
+                if (val === "admin") {
+                    const adminCheck = await fetchAPI("checkAdminAccess", { code: val });
+                    showLoading(false);
+                    if (adminCheck && adminCheck.isAdmin) {
+                        renderAdmin();
+                    } else {
+                        alert("Kode akses salah!");
+                    }
+                } else {
+                    showLoading(false);
+                    // Cek NIS langsung atau dari ID Kartu
+                    let user = dbSantri.find(s => s.nis === val);
+                    
+                    if (!user) {
+                        // Jika ternyata yang dimasukkan ID kartu (tidak lewat autoLogin)
+                        user = dbSantri.find(s => String(s.idKartu) === val);
+                    }
+
+                    if (user) {
+                        renderSantri(user);
+                    } else {
+                        alert("Data Santri tidak ditemukan!");
+                    }
+                }
+            } catch (err) {
+                showLoading(false);
+            }
+        }
+
+        // Auto login untuk scanner / Tap Kartu
+        function autoLogin(value) {
+            // Beri batas min input (Scanner RFID biasanya sangat cepat ketiknya)
+            if (value.length < 4) return; 
+            if (value === "admin") {
+                handleLogin();
+                return;
+            }
+
+            if(initialDataLoaded) {
+                const santriByCard = dbSantri.find(s => String(s.idKartu) === String(value));
+                if (santriByCard) {
+                    document.getElementById('login-input').value = santriByCard.nis;
+                    handleLogin();
+                    return;
+                }
+
+                const isExistByNis = dbSantri.some(s => String(s.nis) === String(value));
+                if (isExistByNis) {
+                    handleLogin();
+                }
+            }
+        }
+
+        function renderAdmin() {
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('admin-section').classList.remove('hidden');
+            
+            const listEl = document.getElementById('admin-list');
+            const dataListEl = document.getElementById('list-santri');
+            
+            listEl.innerHTML = '';
+            dataListEl.innerHTML = '';
+
+            let totalSaldoSemuaSantri = 0;
+
+            dbSantri.forEach(s => {
+                let sBalance = 0;
+                dbTransaksi.filter(t => String(t.nis) === String(s.nis)).forEach(t => {
+                    const amt = parseFloat(t.jumlah || 0);
+                    sBalance += (t.tipe === 'MASUK' ? amt : -amt);
+                });
+
+                totalSaldoSemuaSantri += sBalance;
+                const namaSantri = s.nama || s.name;
+
+                dataListEl.innerHTML += `<option value="${s.nis}">${namaSantri}</option>`;
+
+                listEl.innerHTML += `
+                    <div class="santri-item p-4 bg-white rounded-xl flex justify-between items-center border border-slate-100 shadow-sm" data-nama="${namaSantri}">
+                        <div>
+                            <p class="text-xs font-black text-slate-800 uppercase">${namaSantri}</p>
+                            <p class="text-[10px] font-bold text-slate-400 mt-1">NIS: ${s.nis} | <span class="text-emerald-600">${formatIDR(sBalance)}</span></p>
+                        </div>
+                        <button onclick="showDetail('${s.nis}', '${namaSantri}')" class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-100 uppercase active:scale-95 transition-transform">Detail</button>
+                    </div>`;
+            });
+
+            document.getElementById('admin-total-all-balance').innerText = formatIDR(totalSaldoSemuaSantri);
+            document.getElementById('admin-total-count').innerText = dbSantri.length + " Santri Terdaftar";
+        }
+
+        function renderSantri(user) {
+            document.getElementById('login-section').style.display = 'none';
+            document.getElementById('santri-section').classList.remove('hidden');
+            document.getElementById('welcome-name').innerText = user.nama;
+            
+            const historyEl = document.getElementById('santri-history');
+            const logs = dbTransaksi.filter(t => t.nis === user.nis).reverse();
+            let balance = 0;
+
+            historyEl.innerHTML = logs.length ? '' : '<p class="text-center text-slate-400 text-xs py-8">Belum ada transaksi</p>';
+            
+            dbTransaksi.filter(t => t.nis === user.nis).forEach(t => {
+                balance += (t.tipe === 'MASUK' ? t.jumlah : -t.jumlah);
+            });
+
+            logs.forEach(t => {
+                const isM = t.tipe === 'MASUK';
+                historyEl.innerHTML += `
+                    <div class="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">${t.keterangan}</p>
+                            <p class="text-[10px] text-slate-400">${t.tanggal}</p>
+                        </div>
+                        <p class="text-xs font-black ${isM ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isM ? '+' : '-'}${formatIDR(t.jumlah).replace('Rp', '').trim()}
+                        </p>
+                    </div>`;
+            });
+            document.getElementById('santri-balance').innerText = formatIDR(balance);
+        }
+
+        function setTipe(tipe) {
+            selectedTipe = tipe;
+            const isM = tipe === 'MASUK';
+            document.getElementById('btn-masuk').className = isM ? 'py-3 text-[10px] font-bold rounded-xl border-2 border-emerald-600 text-emerald-600 bg-emerald-50 transition-colors' : 'py-3 text-[10px] font-bold rounded-xl border-2 border-slate-200 text-slate-400 transition-colors';
+            document.getElementById('btn-keluar').className = !isM ? 'py-3 text-[10px] font-bold rounded-xl border-2 border-rose-600 text-rose-600 bg-rose-50 transition-colors' : 'py-3 text-[10px] font-bold rounded-xl border-2 border-slate-200 text-slate-400 transition-colors';
+        }
+
+        async function submitTransaksi() {
+            let nisInput = String(document.getElementById('input-nis').value).trim(); 
+            const jml = document.getElementById('input-jumlah').value;
+            const ket = document.getElementById('input-ket').value;
+
+            if (!nisInput || !jml || !ket) { 
+                alert("Mohon lengkapi semua data transaksi!"); 
+                return; 
+            }
+
+            const santriByCard = dbSantri.find(s => String(s.idKartu) === nisInput);
+            if (santriByCard) {
+                nisInput = santriByCard.nis;
+            }
+
+            const validSantri = dbSantri.find(s => String(s.nis) === nisInput);
+            if (!validSantri) {
+                alert("Data tidak ditemukan! Pastikan Nama, NIS, atau ID Kartu terdaftar.");
+                return;
+            }
+
+            showLoading(true, "Menyimpan...");
+            
+            const payload = { 
+                nis: nisInput, 
+                tipe: selectedTipe, 
+                jumlah: parseFloat(jml), 
+                keterangan: ket 
+            };
+
+            try {
+                const res = await fetchAPI("addTransaction", payload);
+                if(res.success) {
+                    showLoading(false);
+                    alert("Transaksi berhasil disimpan!");
+                    
+                    // Reset Form
+                    document.getElementById('input-nis').value = ''; 
+                    document.getElementById('input-jumlah').value = '';
+                    document.getElementById('input-ket').value = '';
+                    
+                    // Refresh data background
+                    handleLogin(); 
+                }
+            } catch (err) {
+                showLoading(false);
+            }
+        }
+
+        document.getElementById('input-nis').addEventListener('input', function(e) {
+            const val = e.target.value;
+            const match = dbSantri.find(s => String(s.idKartu) === val);
+            if (match) {
+                e.target.value = match.nis;
+                document.getElementById('input-jumlah').focus();
+            }
+        });
+
+        function filterSantri() {
+            const keyword = document.getElementById('search-santri').value.toLowerCase();
+            const listContainer = document.getElementById('admin-list');
+            const items = listContainer.getElementsByClassName('santri-item');
+
+            Array.from(items).forEach(item => {
+                const nama = item.getAttribute('data-nama').toLowerCase();
+                item.style.display = nama.includes(keyword) ? "" : "none";
+            });
+        }
+
+        function copyRekening() {
+            const rekText = document.getElementById('rek-bsi').innerText;
+            const btn = document.getElementById('btn-copy');
+            
+            navigator.clipboard.writeText(rekText).then(() => {
+                const originalText = btn.innerText;
+                btn.innerText = "TERSALIN!";
+                btn.classList.add('bg-emerald-600', 'text-white');
+                btn.classList.remove('bg-slate-200', 'text-slate-600');
+                
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.classList.remove('bg-emerald-600', 'text-white');
+                    btn.classList.add('bg-slate-200', 'text-slate-600');
+                }, 2000);
+            }).catch(() => {
+                // Fallback untuk browser lawas di mobile
+                document.execCommand('copy');
+            });
+        }
+
+        function showDetail(nis, nama) {
+            document.getElementById('input-nis').value = nis;
+            document.getElementById('detail-nama-santri').innerText = nama;
+
+            const logs = dbTransaksi.filter(t => String(t.nis) === String(nis)).reverse();
+            const container = document.getElementById('detail-list-transaksi');
+            
+            container.innerHTML = logs.length ? '' : '<p class="text-center text-slate-400 text-xs py-10">Belum ada riwayat</p>';
+
+            logs.forEach(t => {
+                const isM = t.tipe === 'MASUK';
+                container.innerHTML += `
+                    <div class="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+                        <div>
+                            <p class="text-[11px] font-bold text-slate-800">${t.keterangan}</p>
+                            <p class="text-[9px] text-slate-400 mt-0.5">${t.tanggal}</p>
+                        </div>
+                        <p class="text-[11px] font-black ${isM ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isM ? '+' : '-'}${formatIDR(t.jumlah).replace('Rp', '').trim()}
+                        </p>
+                    </div>`;
+            });
+
+            document.getElementById('modal-detail').classList.remove('hidden');
+        }
+
+        function closeDetail() {
+            document.getElementById('modal-detail').classList.add('hidden');
+        }
+
+        function openTopupModal() {
+            document.getElementById('step-1').classList.remove('hidden');
+            document.getElementById('step-2').classList.add('hidden');
+            document.getElementById('topup-amount').value = "";
+            document.getElementById('modal-topup').classList.remove('hidden');
+            document.getElementById('modal-topup').style.display = 'flex';
+        }
+
+        function closeTopupModal() {
+            document.getElementById('modal-topup').classList.add('hidden');
+            document.getElementById('modal-topup').style.display = 'none';
+        }
+
+        function confirmTopup() {
+            const amt = document.getElementById('topup-amount').value;
+            if (!amt || amt <= 0) { 
+                alert("Mohon masukkan nominal yang valid!"); 
+                return; 
+            }
+
+            document.getElementById('step-1').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+            document.getElementById('display-amount').innerText = formatIDR(amt);
+
+            const name = document.getElementById('welcome-name').innerText;
+            const msg = encodeURIComponent(`Assalamu'alaikum Ustadz, konfirmasi tambah uang jajan:\nNama: ${name}\nJumlah: ${formatIDR(amt)}`);
+            document.getElementById('wa-link-topup').href = `https://wa.me/6282321044985?text=${msg}`;
+        }
+    </script>
+</body>
+</html>
